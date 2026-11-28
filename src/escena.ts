@@ -315,7 +315,7 @@ export class EscenaGrafica implements EscenaJuego {
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesSuelo, this.gl.UNSIGNED_SHORT, 0)
     // 2. Caras laterales del suelo 
     this.gl.bindTexture(this.gl.TEXTURE_2D,  this.texturas?.piedra || null)
-    this.ff.setColor([0.45, 0.45, 0.45])
+    this.ff.setColor([0.5, 0.42, 0.38])
     this.gl.bindVertexArray(this.vaoBordesSuelo)
     this.ff.drawElements(this.gl.TRIANGLES,  this.numIndicesBordesSuelo, this.gl.UNSIGNED_SHORT, 0)
     this.sinTextura()
