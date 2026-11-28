@@ -1,6 +1,7 @@
 import { EscenaJuego } from './main'
 import { PuntaCanon } from './tipos'
 import * as geo from './geometria'
+import { CajaAABB } from './fisica'
 import { cargarTexturas, texturasJuego } from './texturas'
 import { mat4, vec4 } from 'gl-matrix'
 
@@ -10,6 +11,7 @@ export class EscenaGrafica implements EscenaJuego {
   private texturas: texturasJuego | null = null
 
   private vaoSuelo: WebGLVertexArrayObject | null = null
+  private vaoBordesSuelo: WebGLVertexArrayObject | null = null
   private vaoCielo: WebGLVertexArrayObject | null = null
   private vaoMontanas: WebGLVertexArrayObject | null = null
   private vaoCaparazon: WebGLVertexArrayObject | null = null
@@ -21,8 +23,10 @@ export class EscenaGrafica implements EscenaJuego {
   private vaoProyectil: WebGLVertexArrayObject | null = null
   private vaoObjetivos: WebGLVertexArrayObject[] = []
   private vaoCuadro: WebGLVertexArrayObject | null = null 
-
+  private vaoEsferaLibre: WebGLVertexArrayObject | null = null
+  
   private numIndicesSuelo = 0
+  private numIndicesBordesSuelo = 0
   private numIndicesCielo = 0
   private numIndicesMontanas = 0
   private numIndicesCaparazon = 0
@@ -34,18 +38,21 @@ export class EscenaGrafica implements EscenaJuego {
   private numIndicesProyectil = 0
   private numIndicesObjetivos: number[] = []
   private numIndicesCuadro = 0
-
+  private numIndicesEsferaLibre = 0
+  
   private modelCuerpo = mat4.create()
   private modelRueda = mat4.create()
   private modelCaparazon = mat4.create()
   private modelBorde = mat4.create()
   private modelPua = mat4.create()
   private modelBoca = mat4.create()
-  private modelTorreta = mat4.create()
+  //private modelTorreta = mat4.create()
   private modelElevacion = mat4.create()
   private modelUI = mat4.create()
+  private modelEsferaLibre = mat4.create()
 
   private desplazamientoX = 0
+  private desplazamientoY = 0
   private desplazamientoZ = 0
   private rotacionCuerpoRad = 0
   private rotacionTorretaRad = 0
@@ -54,7 +61,20 @@ export class EscenaGrafica implements EscenaJuego {
   private posicionProyectil: [number, number, number] = [0, 0, 0]
   private proyectilActivo = false
   private objetivosVivos = [true, true, true]
-
+  private esferasLibres: { pos: [number, number, number], dirZ: number }[] = [
+  { pos: [-9, 0.5, -14.5], dirZ: 1 },  // Carril izquierdo, empieza en el borde trasero
+  { pos: [0, 0.5, 14.5], dirZ: -1 },    // Carril central, empieza en el borde delantero
+  { pos: [9, 0.5, -5], dirZ: 1 }    // Carril derecho, empieza en zona media
+]
+  
+  public obtenerCajasEsferasLibres(): CajaAABB[] {
+     const radio = 0.5
+     return this.esferasLibres.map((esfera) => ({
+        min: [esfera.pos[0] - radio, esfera.pos[1] - radio, esfera.pos[2] - radio],
+        max: [esfera.pos[0] + radio, esfera.pos[1] + radio, esfera.pos[2] + radio]
+     }))
+  }
+  
   private rotacionRuedaRad = 0
   private ultimaX = 0
   private ultimaZ = 0
@@ -82,6 +102,25 @@ export class EscenaGrafica implements EscenaJuego {
     this.ff.disable('texture2D')
     this.gl.activeTexture(this.gl.TEXTURE0)
     this.gl.bindTexture(this.gl.TEXTURE_2D, null)
+  }
+  
+  public actualizarEsferaLibre(dt: number): void {
+    const velocidad = 6.0
+    const radioEsfera = 0.5
+    const limiteSuelo = 15.0 - radioEsfera
+
+    for (const esfera of this.esferasLibres) {
+       esfera.pos[2] += esfera.dirZ * velocidad * dt
+
+       // Invertir dirección al tocar los bordes en Z
+       if (esfera.pos[2] >= limiteSuelo) {
+         esfera.pos[2] = limiteSuelo
+         esfera.dirZ = -1
+       } else if (esfera.pos[2] <= -limiteSuelo) {
+         esfera.pos[2] = -limiteSuelo
+         esfera.dirZ = 1
+       }
+     }
   }
 
   private crearVAO(posiciones: Float32Array, uvs: Float32Array, indices: Uint16Array): WebGLVertexArrayObject {
@@ -113,6 +152,9 @@ export class EscenaGrafica implements EscenaJuego {
     const suelo = geo.crearSuelo()
     this.vaoSuelo = this.crearVAO(suelo.posiciones, suelo.uvs, suelo.indices)
     this.numIndicesSuelo = suelo.numIndices
+    const bordesSuelo = geo.crearBordesSuelo()
+    this.vaoBordesSuelo = this.crearVAO(bordesSuelo.posiciones, bordesSuelo.uvs, bordesSuelo.indices)
+    this.numIndicesBordesSuelo = bordesSuelo.numIndices
     const montana = geo.crearMontana()
     this.vaoMontanas = this.crearVAO(montana.posiciones, montana.uvs, montana.indices)
     this.numIndicesMontanas = montana.numIndices
@@ -145,22 +187,32 @@ export class EscenaGrafica implements EscenaJuego {
     const cuadro = geo.crearCuadro(1, 1)
     this.vaoCuadro = this.crearVAO(cuadro.posiciones, cuadro.uvs, cuadro.indices)
     this.numIndicesCuadro = cuadro.numIndices
+    
+    const esferaLibre = geo.crearEsfera(0.5, 20, 20)
+    this.vaoEsferaLibre =  this.crearVAO(esferaLibre.posiciones, esferaLibre.uvs, esferaLibre.indices)
+    this.numIndicesEsferaLibre = esferaLibre.numIndices
   }
 
   private actualizarMatricesTanque(): void {
+    // 1. Cuerpo base (ruedas)
     mat4.identity(this.modelCuerpo)
-    mat4.translate(this.modelCuerpo, this.modelCuerpo, [this.desplazamientoX, 0.35, this.desplazamientoZ])
+    mat4.translate(this.modelCuerpo, this.modelCuerpo, [this.desplazamientoX, 0.35 + this.desplazamientoY, this.desplazamientoZ])
     mat4.rotateY(this.modelCuerpo, this.modelCuerpo, this.rotacionCuerpoRad)
+    
+    // 2. Caparazón (gira en Y con A/D; arrastra boca, borde, púas y cañon)
     mat4.copy(this.modelCaparazon, this.modelCuerpo)
     mat4.translate(this.modelCaparazon, this.modelCaparazon, [0, 0.35, 0])
-    mat4.copy(this.modelBorde, this.modelCuerpo)
-    mat4.translate(this.modelBorde, this.modelBorde, [0, 0.35, 0])
-    mat4.copy(this.modelBoca, this.modelCuerpo)
+    mat4.rotateY(this.modelCaparazon, this.modelCaparazon, this.rotacionTorretaRad)
+    
+    mat4.copy(this.modelBorde, this.modelCaparazon)
+    //mat4.translate(this.modelBorde, this.modelBorde, [0, 0.35, 0])
+    
+    mat4.copy(this.modelBoca, this.modelCaparazon)
     mat4.translate(this.modelBoca, this.modelBoca, [0, 0.35, -0.95])
-    mat4.copy(this.modelTorreta, this.modelCuerpo)
-    mat4.translate(this.modelTorreta, this.modelTorreta, [0, 0.35, -0.4])
-    mat4.rotateY(this.modelTorreta, this.modelTorreta, this.rotacionTorretaRad)
-    mat4.copy(this.modelElevacion, this.modelTorreta)
+    //mat4.copy(this.modelTorreta, this.modelCaparazon)
+    //mat4.translate(this.modelTorreta, this.modelTorreta, [0, 0.35, -0.4])
+    //mat4.rotateY(this.modelTorreta, this.modelTorreta, this.rotacionTorretaRad)
+    mat4.copy(this.modelElevacion, this.modelBoca)
     mat4.translate(this.modelElevacion, this.modelElevacion, [0, 0, -0.6])
     mat4.rotateX(this.modelElevacion, this.modelElevacion, this.inclinacionCanonRad)
   }
@@ -193,7 +245,7 @@ export class EscenaGrafica implements EscenaJuego {
     }
   }
 
-  public fijarTransformacionTanque(x: number, z: number, rotCuerpo: number, rotTorreta: number, inclinacion: number): void {
+  public fijarTransformacionTanque(x: number, y: number, z: number, rotCuerpo: number, rotTorreta: number, inclinacion: number): void {
     const dx = x - this.ultimaX
     const dz = z - this.ultimaZ
     const dist = Math.sqrt(dx * dx + dz * dz)
@@ -203,6 +255,7 @@ export class EscenaGrafica implements EscenaJuego {
     const signo = (dx * adelanteX + dz * adelanteZ) >= 0 ? 1 : -1
     this.rotacionRuedaRad += signo * (dist / this.RADIO_RUEDA)
     this.desplazamientoX = x
+    this.desplazamientoY = y
     this.desplazamientoZ = z
     this.ultimaX = x
     this.ultimaZ = z
@@ -252,6 +305,7 @@ export class EscenaGrafica implements EscenaJuego {
     this.gl.enable(this.gl.CULL_FACE)
 
     // suelo con textura
+    // 1. Cara superior del suelo
     this.ff.setModelMatrix(mat4.create())
     this.ff.enable('texture2D')
     this.gl.activeTexture(this.gl.TEXTURE0)
@@ -259,17 +313,39 @@ export class EscenaGrafica implements EscenaJuego {
     this.ff.setColor([1, 1, 1]) 
     this.gl.bindVertexArray(this.vaoSuelo)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesSuelo, this.gl.UNSIGNED_SHORT, 0)
+    // 2. Caras laterales del suelo 
+    this.gl.bindTexture(this.gl.TEXTURE_2D,  this.texturas?.piedra || null)
+    this.ff.setColor([0.45, 0.45, 0.45])
+    this.gl.bindVertexArray(this.vaoBordesSuelo)
+    this.ff.drawElements(this.gl.TRIANGLES,  this.numIndicesBordesSuelo, this.gl.UNSIGNED_SHORT, 0)
     this.sinTextura()
 
     // montañas
-    this.ff.setColor([0.2, 0.12, 0.1])
+    this.ff.enable('texture2D')
+    this.gl.activeTexture(this.gl.TEXTURE0)
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.montana || null)
+    this.ff.setColor([0.5, 0.42, 0.38]) 
     this.gl.bindVertexArray(this.vaoMontanas)
+    
     const m1 = mat4.create(); mat4.translate(m1, m1, [-8, 0, -25]); mat4.scale(m1, m1, [0.8, 0.7, 1])
     this.ff.setModelMatrix(m1); this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMontanas, this.gl.UNSIGNED_SHORT, 0)
     const m2 = mat4.create(); mat4.translate(m2, m2, [0, 0, -20]); mat4.scale(m2, m2, [1.2, 1.0, 1])
     this.ff.setModelMatrix(m2); this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMontanas, this.gl.UNSIGNED_SHORT, 0)
     const m3 = mat4.create(); mat4.translate(m3, m3, [9, 0, -23]); mat4.scale(m3, m3, [0.9, 0.8, 1])
     this.ff.setModelMatrix(m3); this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMontanas, this.gl.UNSIGNED_SHORT, 0)
+    this.sinTextura()
+    
+    // Esfera independiente del tanque
+    this.sinTextura()
+    this.ff.setColor([1.0, 0.5, 0.1])
+    this.gl.bindVertexArray(this.vaoEsferaLibre)
+    
+    for (const esfera of this.esferasLibres) {
+     mat4.identity(this.modelEsferaLibre)
+     mat4.translate(this.modelEsferaLibre,   this.modelEsferaLibre, esfera.pos)
+     this.ff.setModelMatrix(this.modelEsferaLibre)
+     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesEsferaLibre, this.gl.UNSIGNED_SHORT, 0)
+    }
 
     this.actualizarMatricesTanque()
 

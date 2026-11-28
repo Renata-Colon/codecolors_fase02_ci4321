@@ -19,7 +19,10 @@ export interface Proyectil {
 
 export interface EstadoJuego {
   desplazamientoX: number; 
+  desplazamientoY: number; // para la caida
   desplazamientoZ: number; // ahora podemos movernos en z
+  velocidadCaidaY: number; // para la caida
+  rotacionCuerpo: number;
   rotacionTorreta: number; // tambien se puede rotar la torreta
   inclinacionCanon: number;
   nivelFuerza: 1 | 2 | 3;

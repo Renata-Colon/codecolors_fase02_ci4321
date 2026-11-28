@@ -75,8 +75,8 @@ export class ManejadorEntrada {
       this.referenciaEstado.desplazamientoZ -= adelanteZ * VELOCIDAD_MOVIMIENTO * dt
     }
 
-    this.referenciaEstado.desplazamientoX = Math.max(-14, Math.min(14, this.referenciaEstado.desplazamientoX))
-    this.referenciaEstado.desplazamientoZ = Math.max(-14, Math.min(14, this.referenciaEstado.desplazamientoZ))
+    //this.referenciaEstado.desplazamientoX = Math.max(-14, Math.min(14, this.referenciaEstado.desplazamientoX))
+    //this.referenciaEstado.desplazamientoZ = Math.max(-14, Math.min(14, this.referenciaEstado.desplazamientoZ))
 
     // cabeza y torreta con flechas izquierda y derecha para rotacion en y
     if (this.teclas['ArrowLeft']) {

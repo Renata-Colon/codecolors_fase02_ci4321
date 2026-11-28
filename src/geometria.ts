@@ -14,6 +14,42 @@ export function crearSuelo() {
   return { posiciones, uvs, indices, numIndices: indices.length }
 }
 
+export function crearBordesSuelo() {
+  const posiciones = new Float32Array([
+    // Cara frontal (Z = 15.0)
+    -15.0, -5,  15.0,   15.0, -5,  15.0,   15.0, 0.0,  15.0,
+    -15.0, -5,  15.0,   15.0, 0.0,   15.0,  -15.0, 0.0,  15.0,
+
+    // Cara trasera (Z = -15.0)
+     15.0, -5, -15.0,  -15.0, -5, -15.0,  -15.0, 0.0, -15.0,
+     15.0, -5, -15.0,  -15.0, 0.0,  -15.0,   15.0, 0.0, -15.0,
+
+    // Cara izquierda (X = -15.0)
+    -15.0, -5, -15.0,  -15.0, -5,  15.0,  -15.0, 0.0,  15.0,
+    -15.0, -5, -15.0,  -15.0, 0.0,   15.0,  -15.0, 0.0, -15.0,
+
+    // Cara derecha (X = 15.0)
+     15.0, -5,  15.0,   15.0, -5, -15.0,   15.0, 0.0, -15.0,
+     15.0, -5,  15.0,   15.0, 0.0,  -15.0,   15.0, 0.0,  15.0,
+  ])
+
+  const uvs = new Float32Array([
+    0, 0,  10, 0,  10, 1,   0, 0,  10, 1,  0, 1,
+    0, 0,  10, 0,  10, 1,   0, 0,  10, 1,  0, 1,
+    0, 0,  10, 0,  10, 1,   0, 0,  10, 1,  0, 1,
+    0, 0,  10, 0,  10, 1,   0, 0,  10, 1,  0, 1,
+  ])
+
+  const indices = new Uint16Array([
+     0,  1,  2,   3,  4,  5,
+     6,  7,  8,   9, 10, 11,
+    12, 13, 14,  15, 16, 17,
+    18, 19, 20,  21, 22, 23
+  ])
+
+  return { posiciones, uvs, indices, numIndices: indices.length }
+}
+
 // rueda con eje en x para que gire al rodar
 export function crearRueda(radio: number = 0.35, ancho: number = 0.25, segmentos: number = 16) {
   const posiciones: number[] = []

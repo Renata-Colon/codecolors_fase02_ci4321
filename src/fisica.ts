@@ -1,11 +1,60 @@
 import { EstadoJuego } from './tipos';
 
+const LIMITE_SUELO = 15.0
+const FONDO_BORDE = -5 
 const GRAVEDAD = -9.81;
 const MAGNITUDES_FUERZA: Record<1 | 2 | 3, number> = {
   1: 15.0,
   2: 25.0,
   3: 35.0
 };
+
+// 1. Definición de una caja AABB (esquina mínima y esquina máxima)
+export interface CajaAABB {
+  min: [number, number, number];
+  max: [number, number, number];
+}
+
+// 2. Funcion pura de colision AABB -> devuelve [choco: true/false, vectorCorreccion]
+export function verificarColisionAABB(
+  box1: CajaAABB,
+  box2: CajaAABB
+): [boolean, [number, number, number]] {
+  const solapaX = box1.min[0] <= box2.max[0] && box1.max[0] >= box2.min[0];
+  const solapaY = box1.min[1] <= box2.max[1] && box1.max[1] >= box2.min[1];
+  const solapaZ = box1.min[2] <= box2.max[2] && box1.max[2] >= box2.min[2];
+
+  // Si no se cruzan en los 3 ejes, no hay choque
+  if (!solapaX || !solapaY || !solapaZ) {
+    return [false, [0, 0, 0]];
+  }
+
+  // Calcular cuanto se metió box1 dentro de box2 en X y en Z
+  const penIzq = box2.min[0] - box1.max[0]; // lo empuja hacia -X
+  const penDer = box2.max[0] - box1.min[0]; // lo empuja hacia +X
+  const correccionX = Math.abs(penIzq) < Math.abs(penDer) ? penIzq : penDer;
+  
+  //const margen = correccionX < 0 ? -0.05 : 0.05;
+  //return [true, [correccionX + margen, 0, 0]];
+  
+  // Limitar el empuje por frame para que se deslice suavemente sin teletransportarse
+  const maxPaso = 0.35;
+  const empujeSuave = Math.sign(correccionX) * Math.min(Math.abs(correccionX) + 0.05, maxPaso);
+
+  return [true, [empujeSuave, 0, 0]];
+
+
+  //const penAtras = box2.min[2] - box1.max[2];
+  //const penAdelante = box2.max[2] - box1.min[2];
+  //const correccionZ = Math.abs(penAtras) < Math.abs(penAdelante) ? penAtras : penAdelante;
+
+  // Empujar hacia afuera por el eje donde entro menos
+  //if (Math.abs(correccionX) < Math.abs(correccionZ)) {
+    //return [true, [correccionX, 0, 0]];
+  //} else {
+   // return [true, [0, 0, correccionZ]];
+  //}
+}
 
 export class MotorFisico {
   public lanzar(estado: EstadoJuego, posPunta: [number, number, number], adelante: [number, number, number]): void {
@@ -21,8 +70,40 @@ export class MotorFisico {
     ];
   }
 
-  public actualizar(estado: EstadoJuego, dt: number): void {
+  public actualizar(estado: EstadoJuego, dt: number, cajasObstaculos: CajaAABB[]): void {
+  
+    // Verificar si el centro del tanque (la mitad de su ancho/radio) salió de la plataforma
+    const fueraDelBorde =
+      Math.abs(estado.desplazamientoX) > LIMITE_SUELO ||
+      Math.abs(estado.desplazamientoZ) > LIMITE_SUELO
+
+    if (fueraDelBorde || estado.desplazamientoY < 0) {
+        // Acelerar hacia abajo por gravedad
+      estado.velocidadCaidaY += GRAVEDAD * dt
+      estado.desplazamientoY += estado.velocidadCaidaY * dt
+    }
+    // --- A. COLISIÓN DEL TANQUE CONTRA LAS 3 ESFERAS LIBRES ---
+    const radioTanque = 1.2;
+    const cajaTanque: CajaAABB = {
+      min: [estado.desplazamientoX - radioTanque, 0, estado.desplazamientoZ - radioTanque],
+      max: [estado.desplazamientoX + radioTanque, 1.5, estado.desplazamientoZ + radioTanque]
+    };
+    
+    for (const cajaEsfera of cajasObstaculos) {
+       const [choco, correccion] = verificarColisionAABB(cajaTanque, cajaEsfera);
+       if (choco) {
+          estado.desplazamientoX += correccion[0];
+          estado.desplazamientoZ += correccion[2];
+
+          cajaTanque.min[0] += correccion[0];
+          cajaTanque.max[0] += correccion[0];
+          cajaTanque.min[2] += correccion[2];
+          cajaTanque.max[2] += correccion[2];
+       }
+    }
+    
     if (!estado.proyectil.activo) return;
+   
 
     const proj = estado.proyectil;
 

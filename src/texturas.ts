@@ -1,7 +1,9 @@
 // modulo para cargar imagenes como texturas
 export interface texturasJuego {
-  suelo: WebGLTexture
-  cielo: WebGLTexture
+  suelo: WebGLTexture | null
+  piedra: WebGLTexture | null
+  montana: WebGLTexture | null 
+  cielo: WebGLTexture | null
 }
 
 // funcion auxiliar para subir imagen a la gpu
@@ -35,7 +37,9 @@ function cargarUnaTextura(gl: WebGL2RenderingContext, url: string): Promise<WebG
 export async function cargarTexturas(gl: WebGL2RenderingContext): Promise<texturasJuego> {
   const suelo = await cargarUnaTextura(gl, '/texturas/perlin-noise.png')
   const cielo = await cargarUnaTextura(gl, '/texturas/fuego.jpg')
-  return { suelo, cielo }
+  const piedra = await cargarUnaTextura(gl, '/texturas/stone_05_basecolor.jpg')
+  const montana = await cargarUnaTextura(gl, '/texturas/stone_02_basecolor.jpg', true) // true para gl.REPEAT
+  return { suelo, piedra, montana, cielo }
 }
 
 

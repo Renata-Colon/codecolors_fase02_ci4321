@@ -1,18 +1,20 @@
 import { EstadoJuego, PuntaCanon } from './tipos'
 import { configurarCamara, MatricesCamara, modoCamara } from './camara'
 import { ManejadorEntrada } from './entrada'
-import { MotorFisico } from './fisica'
+import { MotorFisico, CajaAABB } from './fisica'
 import { createFixedFunction } from './vendor/ff/ff'
 import { EscenaGrafica } from './escena'
 
 // contrato de la escena
 export interface EscenaJuego {
   obtenerPuntaCanon: () => PuntaCanon
-  fijarTransformacionTanque: (x: number, z: number, rotacionCuerpo: number, rotacionTorreta: number, inclinacion: number) => void
+  fijarTransformacionTanque: (x: number, z: number, y: number, rotacionCuerpo: number, rotacionTorreta: number, inclinacion: number) => void
   fijarIndicadorFuerza: (nivel: 1 | 2 | 3) => void
   fijarTransformacionProyectil: (posicion: [number, number, number], activo: boolean) => void
   obtenerPosicionesObjetivos: () => { id: number, posicion: [number, number, number], radio: number }[]
   actualizarObjetivos: (objetivos: any[]) => void
+  actualizarEsferaLibre: (dt: number) => void
+  obtenerCajasEsferasLibres: () => CajaAABB[]
   renderizar: (matrizVista: Float32Array, matrizProyeccion: Float32Array) => void
   cargarTexturas: () => Promise<void>
 }
@@ -38,7 +40,7 @@ export class OrquestadorJuego {
     
     // estado inicial con nuevas variables de movimiento
     this.estado = {
-      desplazamientoX: 0, desplazamientoZ: 0, rotacionCuerpo: 0, rotacionTorreta: 0,
+      desplazamientoX: 0, desplazamientoY: 0, desplazamientoZ: 0, velocidadCaidaY: 0, rotacionCuerpo: 0, rotacionTorreta: 0,
       inclinacionCanon: 30, nivelFuerza: 1, puntaje: 0,
       proyectil: { activo: false, posicion: [0, 0, 0], velocidad: [0, 0, 0], radio: 0.25 },
       objetivos: this.escena.obtenerPosicionesObjetivos().map((t) => ({ ...t, vivo: true })),
@@ -50,7 +52,7 @@ export class OrquestadorJuego {
   // recalcular matrices de camara en cada frame
   private actualizarCamara(): void {
     const rotCuerpoRad = this.estado.rotacionCuerpo * (Math.PI / 180)
-    const posTanque: [number, number, number] = [this.estado.desplazamientoX, 0.35, this.estado.desplazamientoZ]
+    const posTanque: [number, number, number] = [this.estado.desplazamientoX, 0.35 + this.estado.desplazamientoY, this.estado.desplazamientoZ]
     if (this.modoCamaraActual === 'primera') {
       const punta = this.escena.obtenerPuntaCanon()
       this.matrices = configurarCamara('primera', this.canvas.width / this.canvas.height, posTanque, rotCuerpoRad, punta)
@@ -63,13 +65,17 @@ export class OrquestadorJuego {
 
   public reiniciar(): void {
     this.reiniciandoPendiente = false
-    this.estado.desplazamientoX = 0; this.estado.desplazamientoZ = 0
-    this.estado.rotacionCuerpo = 0; this.estado.rotacionTorreta = 0
+    this.estado.desplazamientoX = 0
+    this.estado.desplazamientoY = 0
+    this.estado.desplazamientoZ = 0
+    this.estado.velocidadCaidaY = 0
+    this.estado.rotacionCuerpo = 0
+    this.estado.rotacionTorreta = 0
     this.estado.inclinacionCanon = 30; this.estado.nivelFuerza = 1; this.estado.puntaje = 0
     this.estado.proyectil = { activo: false, posicion: [0, 0, 0], velocidad: [0, 0, 0], radio: 0.25 }
     this.estado.objetivos = this.escena.obtenerPosicionesObjetivos().map((t) => ({ ...t, vivo: true }))
     this.escena.actualizarObjetivos(this.estado.objetivos)
-    this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
+    this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
     this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
   }
@@ -99,7 +105,15 @@ export class OrquestadorJuego {
     }
     
     // fase dos actualizar fisica
-    this.fisica.actualizar(this.estado, dt)
+    this.escena.actualizarEsferaLibre(dt)
+    const cajasEsferas = this.escena.obtenerCajasEsferasLibres()
+    this.fisica.actualizar(this.estado, dt, cajasEsferas)
+    
+    if (this.estado.desplazamientoY <= -5) {
+      this.reiniciar()
+    }
+
+
     const todosDestruidos = this.estado.objetivos.every((obj) => !obj.vivo)
     if (todosDestruidos && !this.reiniciandoPendiente) {
       this.reiniciandoPendiente = true
@@ -108,7 +122,7 @@ export class OrquestadorJuego {
     
     // sincronizar estado con la escena
     this.escena.actualizarObjetivos(this.estado.objetivos)
-    this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
+    this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
     this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
     this.actualizarCamara()
