@@ -16,19 +16,12 @@ export function crearSuelo() {
 
 export function crearBordesSuelo() {
   const posiciones = new Float32Array([
-    // Cara frontal (Z = 15.0)
     -15.0, -5,  15.0,   15.0, -5,  15.0,   15.0, 0.0,  15.0,
     -15.0, -5,  15.0,   15.0, 0.0,   15.0,  -15.0, 0.0,  15.0,
-
-    // Cara trasera (Z = -15.0)
      15.0, -5, -15.0,  -15.0, -5, -15.0,  -15.0, 0.0, -15.0,
      15.0, -5, -15.0,  -15.0, 0.0,  -15.0,   15.0, 0.0, -15.0,
-
-    // Cara izquierda (X = -15.0)
     -15.0, -5, -15.0,  -15.0, -5,  15.0,  -15.0, 0.0,  15.0,
     -15.0, -5, -15.0,  -15.0, 0.0,   15.0,  -15.0, 0.0, -15.0,
-
-    // Cara derecha (X = 15.0)
      15.0, -5,  15.0,   15.0, -5, -15.0,   15.0, 0.0, -15.0,
      15.0, -5,  15.0,   15.0, 0.0,  -15.0,   15.0, 0.0,  15.0,
   ])
@@ -88,15 +81,36 @@ export function crearRueda(radio: number = 0.35, ancho: number = 0.25, segmentos
   return { posiciones: new Float32Array(posiciones), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
+// pequeña rayita blanca para ver la rotacion de la rueda
+export function crearRayitaRueda() {
+  const radio = 0.08
+  const largo = 0.30
+  const segmentos = 8
+  const posiciones: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+  for (let i = 0; i <= segmentos; i++) {
+    const theta = (i / segmentos) * Math.PI * 2
+    const y = Math.cos(theta) * radio
+    const z = Math.sin(theta) * radio
+    const u = i / segmentos
+    posiciones.push(-largo/2, y, z, largo/2, y, z)
+    uvs.push(u, 0, u, 1)
+  }
+  for (let i = 0; i < segmentos; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3
+    indices.push(a, b, c, b, d, c)
+  }
+  return { posiciones: new Float32Array(posiciones), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
+}
 
-// caparazon cupula verde con base cerrada para que no se vea transparente
+// caparazon cupula verde con base cerrada y normales apuntando hacia afuera
 export function crearCaparazon(radio: number = 1.2, segmentos: number = 20) {
   const posiciones: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
   const altoCaparazon = 0.6
 
-  // cupula superior
   for (let lat = 0; lat <= segmentos / 2; lat++) {
     const theta = (lat / (segmentos / 2)) * (Math.PI / 2)
     const sinTheta = Math.sin(theta)
@@ -111,11 +125,10 @@ export function crearCaparazon(radio: number = 1.2, segmentos: number = 20) {
     for (let lon = 0; lon < segmentos; lon++) {
       const first = lat * (segmentos + 1) + lon
       const second = first + segmentos + 1
-      indices.push(first, second, first + 1, second, second + 1, first + 1)
+      indices.push(first, first + 1, second, second, first + 1, second + 1)
     }
   }
 
-  // base plana que cierra el hueco de abajo
   const centroBase = posiciones.length / 3
   posiciones.push(0, 0, 0)
   uvs.push(0.5, 0.5)
@@ -126,7 +139,7 @@ export function crearCaparazon(radio: number = 1.2, segmentos: number = 20) {
     uvs.push(Math.cos(phi) * 0.5 + 0.5, Math.sin(phi) * 0.5 + 0.5)
   }
   for (let lon = 0; lon < segmentos; lon++) {
-    indices.push(centroBase, anilloBase + lon + 1, anilloBase + lon)
+    indices.push(centroBase, anilloBase + lon, anilloBase + lon + 1)
   }
 
   return { posiciones: new Float32Array(posiciones), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
@@ -175,7 +188,7 @@ export function crearBordeCaparazon(radioMayor: number = 1.25, radioMenor: numbe
     for (let j = 0; j < segmentos / 2; j++) {
       const a = i * stride + j
       const b = a + stride
-      indices.push(a, b, a + 1, b, b + 1, a + 1)
+      indices.push(a, a + 1, b, b, a + 1, b + 1)
     }
   }
   return { posiciones: new Float32Array(posiciones), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
@@ -193,7 +206,7 @@ export function crearBoca(radio: number = 0.55) {
   return { posiciones, uvs: esfera.uvs, indices: esfera.indices, numIndices: esfera.numIndices }
 }
 
-// cuadro generico para ui y skybox
+// cuadro generico para ui y billboards
 export function crearCuadro(ancho: number = 1, alto: number = 1) {
   const w = ancho / 2
   const h = alto / 2
@@ -209,9 +222,9 @@ export function crearCuadro(ancho: number = 1, alto: number = 1) {
   return { posiciones, uvs, indices, numIndices: indices.length }
 }
 
-// cañon cilindro con tapas
+// cañon cilindro con tapas y normales apuntando correctamente hacia afuera
 export function crearCanon() {
-  const radio = 0.2, largo = 2.0, segmentos = 12 
+  const radio = 0.2, largo = 2.0, segmentos = 16 
   const posiciones: number[] = []
   const uvs: number[] = []
   const indices: number[] = []
@@ -236,6 +249,7 @@ export function crearCanon() {
     uvs.push(Math.cos(theta) * 0.5 + 0.5, Math.sin(theta) * 0.5 + 0.5)
   }
   for (let i = 0; i < segmentos; i++) indices.push(baseCenterIdx, baseCenterIdx + 1 + i, baseCenterIdx + 2 + i)
+  
   const tipCenterIdx = posiciones.length / 3
   posiciones.push(0, 0, -largo)
   uvs.push(0.5, 0.5)
@@ -245,6 +259,7 @@ export function crearCanon() {
     uvs.push(Math.cos(theta) * 0.5 + 0.5, Math.sin(theta) * 0.5 + 0.5)
   }
   for (let i = 0; i < segmentos; i++) indices.push(tipCenterIdx, tipCenterIdx + 2 + i, tipCenterIdx + 1 + i)
+  
   return { posiciones: new Float32Array(posiciones), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
 }
 
@@ -272,7 +287,7 @@ export function crearEsfera(radio: number, segmentosLat: number = 16, segmentosL
     for (let lon = 0; lon < segmentosLong; lon++) {
       const first = (lat * (segmentosLong + 1)) + lon
       const second = first + segmentosLong + 1
-      indices.push(first, second, first + 1, second, second + 1, first + 1)
+      indices.push(first, first + 1, second, second, first + 1, second + 1)
     }
   }
   return { posiciones: new Float32Array(posiciones), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
@@ -291,11 +306,72 @@ export function crearBarraIndicador() {
   return { posiciones, uvs, indices, numIndices: indices.length }
 }
 
-// montaña triangulo plano
+// montaña cono redondeado con 16 lados
 export function crearMontana() {
-  const ancho = 10.0, alto = 6.0
-  const posiciones = new Float32Array([-ancho/2, 0, 0,   ancho/2, 0, 0,   0, alto, 0])
-  const uvs = new Float32Array([0,0, 1,0, 0.5,1])
-  const indices = new Uint16Array([0, 1, 2])
+  const base = 4.0
+  const alto = 5.0
+  const segmentos = 16
+  const posiciones: number[] = []
+  const uvs: number[] = []
+  const indices: number[] = []
+
+  const puntaIdx = 0
+  posiciones.push(0, alto, 0)
+  uvs.push(0.5, 1)
+
+  const baseStart = 1
+  for (let i = 0; i <= segmentos; i++) {
+    const phi = (i / segmentos) * Math.PI * 2
+    posiciones.push(Math.cos(phi) * base, 0, Math.sin(phi) * base)
+    uvs.push(i / segmentos, 0)
+  }
+
+  for (let i = 0; i < segmentos; i++) {
+    indices.push(puntaIdx, baseStart + i, baseStart + i + 1)
+  }
+
+  const centroBase = posiciones.length / 3
+  posiciones.push(0, 0, 0)
+  uvs.push(0.5, 0.5)
+  for (let i = 0; i < segmentos; i++) {
+    indices.push(centroBase, baseStart + i + 1, baseStart + i)
+  }
+
+  return { posiciones: new Float32Array(posiciones), uvs: new Float32Array(uvs), indices: new Uint16Array(indices), numIndices: indices.length }
+}
+
+// prisma rectangular (caja) con pivote en la base (y = 0) para postes de antorcha estilo Minecraft
+export function crearCaja(ancho: number, alto: number, profundo: number) {
+  const x = ancho / 2
+  const z = profundo / 2
+  const y = alto
+
+  const posiciones = new Float32Array([
+    -x, 0,  z,   x, 0,  z,   x, y,  z,  -x, y,  z,
+     x, 0, -z,  -x, 0, -z,  -x, y, -z,   x, y, -z,
+    -x, 0, -z,  -x, 0,  z,  -x, y,  z,  -x, y, -z,
+     x, 0,  z,   x, 0, -z,   x, y, -z,   x, y,  z,
+    -x, y,  z,   x, y,  z,   x, y, -z,  -x, y, -z,
+    -x, 0, -z,   x, 0, -z,   x, 0,  z,  -x, 0,  z,
+  ])
+
+  const uvs = new Float32Array([
+    0,0, 1,0, 1,1, 0,1,
+    0,0, 1,0, 1,1, 0,1,
+    0,0, 1,0, 1,1, 0,1,
+    0,0, 1,0, 1,1, 0,1,
+    0,0, 1,0, 1,1, 0,1,
+    0,0, 1,0, 1,1, 0,1,
+  ])
+
+  const indices = new Uint16Array([
+     0,  1,  2,   0,  2,  3,
+     4,  5,  6,   4,  6,  7,
+     8,  9, 10,   8, 10, 11,
+    12, 13, 14,  12, 14, 15,
+    16, 17, 18,  16, 18, 19,
+    20, 21, 22,  20, 22, 23,
+  ])
+
   return { posiciones, uvs, indices, numIndices: indices.length }
 }

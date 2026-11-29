@@ -1,4 +1,5 @@
 import { EscenaJuego } from './main'
+import { modoCamara } from './camara'
 import { PuntaCanon } from './tipos'
 import * as geo from './geometria'
 import { CajaAABB } from './fisica'
@@ -11,6 +12,7 @@ export class EscenaGrafica implements EscenaJuego {
   private texturas: texturasJuego | null = null
 
   private vaoSuelo: WebGLVertexArrayObject | null = null
+  private vaoMarLava: WebGLVertexArrayObject | null = null
   private vaoBordesSuelo: WebGLVertexArrayObject | null = null
   private vaoCielo: WebGLVertexArrayObject | null = null
   private vaoMontanas: WebGLVertexArrayObject | null = null
@@ -18,14 +20,21 @@ export class EscenaGrafica implements EscenaJuego {
   private vaoBorde: WebGLVertexArrayObject | null = null
   private vaoPua: WebGLVertexArrayObject | null = null
   private vaoRueda: WebGLVertexArrayObject | null = null
+  private vaoRayitaRueda: WebGLVertexArrayObject | null = null
   private vaoBoca: WebGLVertexArrayObject | null = null
   private vaoCanon: WebGLVertexArrayObject | null = null
   private vaoProyectil: WebGLVertexArrayObject | null = null
   private vaoObjetivos: WebGLVertexArrayObject[] = []
   private vaoCuadro: WebGLVertexArrayObject | null = null 
   private vaoEsferaLibre: WebGLVertexArrayObject | null = null
+  private vaoAntorcha: WebGLVertexArrayObject | null = null
+
+  // VAO y buffer dinámico de UVs para el atlas de caracteres (font mapping)
+  private vaoCaracter: WebGLVertexArrayObject | null = null
+  private uvBufferCaracter: WebGLBuffer | null = null
   
   private numIndicesSuelo = 0
+  private numIndicesMarLava = 0
   private numIndicesBordesSuelo = 0
   private numIndicesCielo = 0
   private numIndicesMontanas = 0
@@ -33,12 +42,14 @@ export class EscenaGrafica implements EscenaJuego {
   private numIndicesBorde = 0
   private numIndicesPua = 0
   private numIndicesRueda = 0
+  private numIndicesRayitaRueda = 0
   private numIndicesBoca = 0
   private numIndicesCanon = 0
   private numIndicesProyectil = 0
   private numIndicesObjetivos: number[] = []
   private numIndicesCuadro = 0
   private numIndicesEsferaLibre = 0
+  private numIndicesAntorcha = 0
   
   private modelCuerpo = mat4.create()
   private modelRueda = mat4.create()
@@ -46,10 +57,10 @@ export class EscenaGrafica implements EscenaJuego {
   private modelBorde = mat4.create()
   private modelPua = mat4.create()
   private modelBoca = mat4.create()
-  //private modelTorreta = mat4.create()
   private modelElevacion = mat4.create()
   private modelUI = mat4.create()
   private modelEsferaLibre = mat4.create()
+  private modelAntorcha = mat4.create()
 
   private desplazamientoX = 0
   private desplazamientoY = 0
@@ -58,27 +69,54 @@ export class EscenaGrafica implements EscenaJuego {
   private rotacionTorretaRad = 0
   private inclinacionCanonRad = 45 * (Math.PI / 180)
   private nivelFuerzaActual: 1 | 2 | 3 = 1
+  private puntajeActual = 0
+  private camaraActual: modoCamara = 'tercera'
+
+  // 0 = verde original, 1 = textura camuflaje procedural, 2 = Bowser volcanico (piedra/magma)
+  private modoAspectoCaparazon: 0 | 1 | 2 = 0
+
   private posicionProyectil: [number, number, number] = [0, 0, 0]
   private proyectilActivo = false
   private objetivosVivos = [true, true, true]
   private esferasLibres: { pos: [number, number, number], dirZ: number }[] = [
-  { pos: [-9, 0.5, -14.5], dirZ: 1 },  // Carril izquierdo, empieza en el borde trasero
-  { pos: [0, 0.5, 14.5], dirZ: -1 },    // Carril central, empieza en el borde delantero
-  { pos: [9, 0.5, -5], dirZ: 1 }    // Carril derecho, empieza en zona media
-]
+    { pos: [-9, 0.5, -14.5], dirZ: 1 },
+    { pos: [0, 0.5, 14.5], dirZ: -1 },
+    { pos: [9, 0.5, -5], dirZ: 1 }
+  ]
+  
+  private posicionesAntorchas: { pos: [number, number, number], escala: number }[] = [
+    { pos: [-13.8, 0, -13.8], escala: 1.25 },
+    { pos: [ 13.8, 0, -13.8], escala: 1.25 },
+    { pos: [-13.8, 0,  13.8], escala: 1.25 },
+    { pos: [ 13.8, 0,  13.8], escala: 1.25 },
+    { pos: [ -5.0, 0, -13.8], escala: 1.05 },
+    { pos: [  5.0, 0, -13.8], escala: 1.05 },
+    { pos: [-10.5, 0,  -9.5], escala: 0.95 },
+    { pos: [ 10.5, 0,  -9.5], escala: 0.95 },
+    { pos: [-13.8, 0,  -4.5], escala: 1.05 },
+    { pos: [ 13.8, 0,  -4.5], escala: 1.05 },
+    { pos: [-13.8, 0,   4.5], escala: 1.05 },
+    { pos: [ 13.8, 0,   4.5], escala: 1.05 },
+    { pos: [ -5.5, 0,  13.8], escala: 1.00 },
+    { pos: [  5.5, 0,  13.8], escala: 1.00 },
+    { pos: [ -4.5, 0,   3.5], escala: 0.85 },
+    { pos: [  4.5, 0,   3.5], escala: 0.85 },
+  ]
   
   public obtenerCajasEsferasLibres(): CajaAABB[] {
-     const radio = 0.5
-     return this.esferasLibres.map((esfera) => ({
-        min: [esfera.pos[0] - radio, esfera.pos[1] - radio, esfera.pos[2] - radio],
-        max: [esfera.pos[0] + radio, esfera.pos[1] + radio, esfera.pos[2] + radio]
-     }))
+    const radio = 0.5
+    return this.esferasLibres.map((esfera) => ({
+      min: [esfera.pos[0] - radio, esfera.pos[1] - radio, esfera.pos[2] - radio],
+      max: [esfera.pos[0] + radio, esfera.pos[1] + radio, esfera.pos[2] + radio]
+    }))
   }
   
   private rotacionRuedaRad = 0
   private ultimaX = 0
   private ultimaZ = 0
   private readonly RADIO_RUEDA = 0.35
+  private readonly ESCALA_TANQUE = 1.18
+  private readonly NIVEL_MAR_LAVA = -1.2
 
   private readonly colorCaparazon: [number, number, number] = [0.15, 0.55, 0.15]
   private readonly colorBorde: [number, number, number] = [0.95, 0.9, 0.78]
@@ -110,17 +148,15 @@ export class EscenaGrafica implements EscenaJuego {
     const limiteSuelo = 15.0 - radioEsfera
 
     for (const esfera of this.esferasLibres) {
-       esfera.pos[2] += esfera.dirZ * velocidad * dt
-
-       // Invertir dirección al tocar los bordes en Z
-       if (esfera.pos[2] >= limiteSuelo) {
-         esfera.pos[2] = limiteSuelo
-         esfera.dirZ = -1
-       } else if (esfera.pos[2] <= -limiteSuelo) {
-         esfera.pos[2] = -limiteSuelo
-         esfera.dirZ = 1
-       }
-     }
+      esfera.pos[2] += esfera.dirZ * velocidad * dt
+      if (esfera.pos[2] >= limiteSuelo) {
+        esfera.pos[2] = limiteSuelo
+        esfera.dirZ = -1
+      } else if (esfera.pos[2] <= -limiteSuelo) {
+        esfera.pos[2] = -limiteSuelo
+        esfera.dirZ = 1
+      }
+    }
   }
 
   private crearVAO(posiciones: Float32Array, uvs: Float32Array, indices: Uint16Array): WebGLVertexArrayObject {
@@ -144,17 +180,43 @@ export class EscenaGrafica implements EscenaJuego {
   }
 
   private inicializarGeometria() {
-    // esfera gigante para el cielo (radio 150 para que rodee todo)
+    // 1. Cielo: esfera amplia con textura de galaxia gris
     const cielo = geo.crearEsfera(150, 32, 32)
+    for (let i = 0; i < cielo.uvs.length; i += 2) {
+      cielo.uvs[i] *= 5
+      cielo.uvs[i + 1] *= 3
+    }
     this.vaoCielo = this.crearVAO(cielo.posiciones, cielo.uvs, cielo.indices)
     this.numIndicesCielo = cielo.numIndices
 
+    // 2. Mar de lava inferior (por debajo de la plataforma volcanica y donde descansan las montanas)
+    const tamMar = 95
+    const yMar = this.NIVEL_MAR_LAVA
+    const posMarLava = new Float32Array([
+      -tamMar, yMar, -tamMar,
+       tamMar, yMar, -tamMar,
+       tamMar, yMar,  tamMar,
+      -tamMar, yMar,  tamMar,
+    ])
+    const uvsMarLava = new Float32Array([
+      0, 14,
+      14, 14,
+      14, 0,
+      0, 0,
+    ])
+    const idxMarLava = new Uint16Array([0, 2, 1, 0, 3, 2])
+    this.vaoMarLava = this.crearVAO(posMarLava, uvsMarLava, idxMarLava)
+    this.numIndicesMarLava = 6
+
+    // 3. Plataforma de juego: rectangulo de piedra volcanica (perlin-noise.jpg)
     const suelo = geo.crearSuelo()
     this.vaoSuelo = this.crearVAO(suelo.posiciones, suelo.uvs, suelo.indices)
     this.numIndicesSuelo = suelo.numIndices
+
     const bordesSuelo = geo.crearBordesSuelo()
     this.vaoBordesSuelo = this.crearVAO(bordesSuelo.posiciones, bordesSuelo.uvs, bordesSuelo.indices)
     this.numIndicesBordesSuelo = bordesSuelo.numIndices
+
     const montana = geo.crearMontana()
     this.vaoMontanas = this.crearVAO(montana.posiciones, montana.uvs, montana.indices)
     this.numIndicesMontanas = montana.numIndices
@@ -170,6 +232,9 @@ export class EscenaGrafica implements EscenaJuego {
     const rueda = geo.crearRueda(0.35, 0.25, 16)
     this.vaoRueda = this.crearVAO(rueda.posiciones, rueda.uvs, rueda.indices)
     this.numIndicesRueda = rueda.numIndices
+    const rayita = geo.crearRayitaRueda()
+    this.vaoRayitaRueda = this.crearVAO(rayita.posiciones, rayita.uvs, rayita.indices)
+    this.numIndicesRayitaRueda = rayita.numIndices
     const boca = geo.crearBoca(0.55)
     this.vaoBoca = this.crearVAO(boca.posiciones, boca.uvs, boca.indices)
     this.numIndicesBoca = boca.numIndices
@@ -187,33 +252,53 @@ export class EscenaGrafica implements EscenaJuego {
     const cuadro = geo.crearCuadro(1, 1)
     this.vaoCuadro = this.crearVAO(cuadro.posiciones, cuadro.uvs, cuadro.indices)
     this.numIndicesCuadro = cuadro.numIndices
-    
     const esferaLibre = geo.crearEsfera(0.5, 20, 20)
-    this.vaoEsferaLibre =  this.crearVAO(esferaLibre.posiciones, esferaLibre.uvs, esferaLibre.indices)
+    this.vaoEsferaLibre = this.crearVAO(esferaLibre.posiciones, esferaLibre.uvs, esferaLibre.indices)
     this.numIndicesEsferaLibre = esferaLibre.numIndices
+
+    const antorcha = geo.crearCuadro(0.9, 1.8)
+    this.vaoAntorcha = this.crearVAO(antorcha.posiciones, antorcha.uvs, antorcha.indices)
+    this.numIndicesAntorcha = antorcha.numIndices
+
+    // VAO dedicado al atlas de texto con UVs dinámicas (6 vértices / 2 triángulos por carácter)
+    const charQuad = geo.crearCuadro(1, 1)
+    this.vaoCaracter = this.gl.createVertexArray()!
+    this.gl.bindVertexArray(this.vaoCaracter)
+    const charPosBuf = this.gl.createBuffer()!
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, charPosBuf)
+    this.gl.bufferData(this.gl.ARRAY_BUFFER, charQuad.posiciones, this.gl.STATIC_DRAW)
+    this.gl.enableVertexAttribArray(0)
+    this.gl.vertexAttribPointer(0, 3, this.gl.FLOAT, false, 0, 0)
+
+    this.uvBufferCaracter = this.gl.createBuffer()!
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.uvBufferCaracter)
+    this.gl.bufferData(this.gl.ARRAY_BUFFER, charQuad.uvs, this.gl.DYNAMIC_DRAW)
+    this.gl.enableVertexAttribArray(3)
+    this.gl.vertexAttribPointer(3, 2, this.gl.FLOAT, false, 0, 0)
+
+    const charIdxBuf = this.gl.createBuffer()!
+    this.gl.bindBuffer(this.gl.ELEMENT_ARRAY_BUFFER, charIdxBuf)
+    this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER, charQuad.indices, this.gl.STATIC_DRAW)
+    this.gl.bindVertexArray(null)
   }
 
   private actualizarMatricesTanque(): void {
-    // 1. Cuerpo base (ruedas)
+    const s = this.ESCALA_TANQUE
     mat4.identity(this.modelCuerpo)
-    mat4.translate(this.modelCuerpo, this.modelCuerpo, [this.desplazamientoX, 0.35 + this.desplazamientoY, this.desplazamientoZ])
+    mat4.translate(this.modelCuerpo, this.modelCuerpo, [this.desplazamientoX, this.RADIO_RUEDA * s + this.desplazamientoY, this.desplazamientoZ])
     mat4.rotateY(this.modelCuerpo, this.modelCuerpo, this.rotacionCuerpoRad)
+    mat4.scale(this.modelCuerpo, this.modelCuerpo, [s, s, s])
     
-    // 2. Caparazón (gira en Y con A/D; arrastra boca, borde, púas y cañon)
     mat4.copy(this.modelCaparazon, this.modelCuerpo)
     mat4.translate(this.modelCaparazon, this.modelCaparazon, [0, 0.35, 0])
     mat4.rotateY(this.modelCaparazon, this.modelCaparazon, this.rotacionTorretaRad)
     
     mat4.copy(this.modelBorde, this.modelCaparazon)
-    //mat4.translate(this.modelBorde, this.modelBorde, [0, 0.35, 0])
     
     mat4.copy(this.modelBoca, this.modelCaparazon)
-    mat4.translate(this.modelBoca, this.modelBoca, [0, 0.35, -0.95])
-    //mat4.copy(this.modelTorreta, this.modelCaparazon)
-    //mat4.translate(this.modelTorreta, this.modelTorreta, [0, 0.35, -0.4])
-    //mat4.rotateY(this.modelTorreta, this.modelTorreta, this.rotacionTorretaRad)
+    mat4.translate(this.modelBoca, this.modelBoca, [0, 0.32, -1.05])
+    
     mat4.copy(this.modelElevacion, this.modelBoca)
-    mat4.translate(this.modelElevacion, this.modelElevacion, [0, 0, -0.6])
     mat4.rotateX(this.modelElevacion, this.modelElevacion, this.inclinacionCanonRad)
   }
 
@@ -225,9 +310,83 @@ export class EscenaGrafica implements EscenaJuego {
     mat4.scale(this.modelPua, this.modelPua, [escala, escala, escala])
     this.ff.setModelMatrix(this.modelPua)
     this.sinTextura()
-    this.ff.setColor(this.colorPua)
+
+    if (this.modoAspectoCaparazon === 2) {
+      this.ff.setColor([1.0, 0.75, 0.15])
+    } else if (this.modoAspectoCaparazon === 1) {
+      this.ff.setColor([0.78, 0.72, 0.55])
+    } else {
+      this.ff.setColor(this.colorPua)
+    }
+
     this.gl.bindVertexArray(this.vaoPua)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesPua, this.gl.UNSIGNED_SHORT, 0)
+  }
+
+  private dibujarAntorchas(vista: Float32Array): void {
+    let rightX = vista[0]
+    let rightZ = vista[8]
+    const len = Math.hypot(rightX, rightZ)
+    if (len > 0.0001) {
+      rightX /= len
+      rightZ /= len
+    } else {
+      rightX = 1
+      rightZ = 0
+    }
+    const fwdX = -rightZ
+    const fwdZ = rightX
+
+    const ordenados = [...this.posicionesAntorchas].sort((a, b) => {
+      const zA = vista[2] * a.pos[0] + vista[6] * a.pos[1] + vista[10] * a.pos[2]
+      const zB = vista[2] * b.pos[0] + vista[6] * b.pos[1] + vista[10] * b.pos[2]
+      return zA - zB
+    })
+
+    const t = performance.now() * 0.009
+
+    this.gl.disable(this.gl.CULL_FACE)
+    this.gl.enable(this.gl.BLEND)
+    this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA)
+    this.gl.depthMask(false)
+
+    this.ff.enable('texture2D')
+    this.gl.activeTexture(this.gl.TEXTURE0)
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.antorcha || null)
+    this.ff.setColor([1.0, 1.0, 1.0])
+    this.gl.bindVertexArray(this.vaoAntorcha)
+
+    ordenados.forEach((item, idx) => {
+      const { pos, escala } = item
+      const parpadeo = 1.0 + Math.sin(t + idx * 1.9) * 0.03
+      const escX = escala
+      const escY = escala * parpadeo
+
+      mat4.identity(this.modelAntorcha)
+      this.modelAntorcha[0] = rightX * escX
+      this.modelAntorcha[1] = 0
+      this.modelAntorcha[2] = rightZ * escX
+
+      this.modelAntorcha[4] = 0
+      this.modelAntorcha[5] = escY
+      this.modelAntorcha[6] = 0
+
+      this.modelAntorcha[8] = fwdX * escX
+      this.modelAntorcha[9] = 0
+      this.modelAntorcha[10] = fwdZ * escX
+
+      this.modelAntorcha[12] = pos[0]
+      this.modelAntorcha[13] = pos[1] + 0.9 * escY
+      this.modelAntorcha[14] = pos[2]
+
+      this.ff.setModelMatrix(this.modelAntorcha)
+      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesAntorcha, this.gl.UNSIGNED_SHORT, 0)
+    })
+
+    this.sinTextura()
+    this.gl.depthMask(true)
+    this.gl.disable(this.gl.BLEND)
+    this.gl.enable(this.gl.CULL_FACE)
   }
 
   public obtenerPuntaCanon(): PuntaCanon {
@@ -239,6 +398,7 @@ export class EscenaGrafica implements EscenaJuego {
     const dirLocal = vec4.fromValues(0, 0, -1, 0)
     const dirMundo = vec4.create()
     vec4.transformMat4(dirMundo, dirLocal, this.modelElevacion)
+    vec4.normalize(dirMundo, dirMundo)
     return {
       posicion: [puntaMundo[0], puntaMundo[1], puntaMundo[2]],
       adelante: [dirMundo[0], dirMundo[1], dirMundo[2]]
@@ -253,7 +413,7 @@ export class EscenaGrafica implements EscenaJuego {
     const adelanteX = -Math.sin(rotRad)
     const adelanteZ = -Math.cos(rotRad)
     const signo = (dx * adelanteX + dz * adelanteZ) >= 0 ? 1 : -1
-    this.rotacionRuedaRad += signo * (dist / this.RADIO_RUEDA)
+    this.rotacionRuedaRad += signo * (dist / (this.RADIO_RUEDA * this.ESCALA_TANQUE))
     this.desplazamientoX = x
     this.desplazamientoY = y
     this.desplazamientoZ = z
@@ -265,6 +425,15 @@ export class EscenaGrafica implements EscenaJuego {
   }
 
   public fijarIndicadorFuerza(nivel: 1 | 2 | 3): void { this.nivelFuerzaActual = nivel }
+  public fijarDatosHUD(puntaje: number, camara: modoCamara): void {
+    this.puntajeActual = puntaje
+    this.camaraActual = camara
+  }
+
+  public alternarAspectoCaparazon(): void {
+    this.modoAspectoCaparazon = ((this.modoAspectoCaparazon + 1) % 3) as 0 | 1 | 2
+  }
+
   public fijarTransformacionProyectil(posicion: [number, number, number], activo: boolean): void {
     this.posicionProyectil = posicion
     this.proyectilActivo = activo
@@ -281,17 +450,16 @@ export class EscenaGrafica implements EscenaJuego {
   }
 
   public renderizar(matrizVista: Float32Array, matrizProyeccion: Float32Array): void {
-    this.gl.clearColor(0.0, 0.0, 0.0, 1.0) // fondo negro por si falla el cielo
+    this.gl.clearColor(0.0, 0.0, 0.0, 1.0)
     this.gl.clear(this.gl.COLOR_BUFFER_BIT | this.gl.DEPTH_BUFFER_BIT)
     this.gl.enable(this.gl.DEPTH_TEST)
+    this.gl.enable(this.gl.CULL_FACE)
     this.ff.setProjectionMatrix(matrizProyeccion)
     this.ff.setViewMatrix(matrizVista)
 
-    // dibujar el cielo primero
-    // desactivamos el culling de caras para ver las caras internas de la esfera
+    // 1. Cielo de galaxia gris (visible en el horizonte sobre la lava y montanas)
     this.gl.disable(this.gl.CULL_FACE)
     this.gl.depthMask(false)
-    
     this.ff.setModelMatrix(mat4.create())
     this.ff.enable('texture2D')
     this.gl.activeTexture(this.gl.TEXTURE0)
@@ -299,13 +467,47 @@ export class EscenaGrafica implements EscenaJuego {
     this.ff.setColor([1, 1, 1])
     this.gl.bindVertexArray(this.vaoCielo)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCielo, this.gl.UNSIGNED_SHORT, 0)
-    
     this.sinTextura()
     this.gl.depthMask(true)
     this.gl.enable(this.gl.CULL_FACE)
 
-    // suelo con textura
-    // 1. Cara superior del suelo
+    // 2. Suelo inferior extenso de lava (fuego.png) bajo la plataforma volcanica
+    this.ff.setModelMatrix(mat4.create())
+    this.ff.enable('texture2D')
+    this.gl.activeTexture(this.gl.TEXTURE0)
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.marLava || null)
+    this.ff.setColor([1, 1, 1])
+    this.gl.bindVertexArray(this.vaoMarLava)
+    this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMarLava, this.gl.UNSIGNED_SHORT, 0)
+    this.sinTextura()
+
+    // 3. Montanas apoyadas sobre el mar de lava
+    this.gl.disable(this.gl.CULL_FACE)
+    this.ff.enable('texture2D')
+    this.gl.activeTexture(this.gl.TEXTURE0)
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.montana || null)
+    this.ff.setColor([1, 1, 1])
+    this.gl.bindVertexArray(this.vaoMontanas)
+    
+    const yBaseMontana = this.NIVEL_MAR_LAVA
+    const posMontanas: [number, number, number, number][] = [
+      [-10, yBaseMontana, -21, 1.25],
+      [  0, yBaseMontana, -23, 1.55],
+      [ 10, yBaseMontana, -21, 1.25],
+      [-21, yBaseMontana,  -8, 1.35],
+      [ 21, yBaseMontana,  -8, 1.35],
+    ]
+    for (const [mx, my, mz, esc] of posMontanas) {
+      const m = mat4.create()
+      mat4.translate(m, m, [mx, my, mz])
+      mat4.scale(m, m, [esc, esc, esc])
+      this.ff.setModelMatrix(m)
+      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMontanas, this.gl.UNSIGNED_SHORT, 0)
+    }
+    this.sinTextura()
+    this.gl.enable(this.gl.CULL_FACE)
+
+    // 4. Rectangulo de piedra volcanica (perlin-noise.jpg) sobre la lava
     this.ff.setModelMatrix(mat4.create())
     this.ff.enable('texture2D')
     this.gl.activeTexture(this.gl.TEXTURE0)
@@ -313,43 +515,31 @@ export class EscenaGrafica implements EscenaJuego {
     this.ff.setColor([1, 1, 1]) 
     this.gl.bindVertexArray(this.vaoSuelo)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesSuelo, this.gl.UNSIGNED_SHORT, 0)
-    // 2. Caras laterales del suelo 
-    this.gl.bindTexture(this.gl.TEXTURE_2D,  this.texturas?.piedra || null)
+    
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.piedra || null)
     this.ff.setColor([0.5, 0.42, 0.38])
     this.gl.bindVertexArray(this.vaoBordesSuelo)
-    this.ff.drawElements(this.gl.TRIANGLES,  this.numIndicesBordesSuelo, this.gl.UNSIGNED_SHORT, 0)
+    this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesBordesSuelo, this.gl.UNSIGNED_SHORT, 0)
     this.sinTextura()
-
-    // montañas
+    
+    // esferas libres (bolas de fuego con textura pixel-art de llama)
     this.ff.enable('texture2D')
     this.gl.activeTexture(this.gl.TEXTURE0)
-    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.montana || null)
-    this.ff.setColor([0.5, 0.42, 0.38]) 
-    this.gl.bindVertexArray(this.vaoMontanas)
-    
-    const m1 = mat4.create(); mat4.translate(m1, m1, [-8, 0, -25]); mat4.scale(m1, m1, [0.8, 0.7, 1])
-    this.ff.setModelMatrix(m1); this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMontanas, this.gl.UNSIGNED_SHORT, 0)
-    const m2 = mat4.create(); mat4.translate(m2, m2, [0, 0, -20]); mat4.scale(m2, m2, [1.2, 1.0, 1])
-    this.ff.setModelMatrix(m2); this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMontanas, this.gl.UNSIGNED_SHORT, 0)
-    const m3 = mat4.create(); mat4.translate(m3, m3, [9, 0, -23]); mat4.scale(m3, m3, [0.9, 0.8, 1])
-    this.ff.setModelMatrix(m3); this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesMontanas, this.gl.UNSIGNED_SHORT, 0)
-    this.sinTextura()
-    
-    // Esfera independiente del tanque
-    this.sinTextura()
-    this.ff.setColor([1.0, 0.5, 0.1])
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas?.llama || null)
+    this.ff.setColor([1.0, 1.0, 1.0])
     this.gl.bindVertexArray(this.vaoEsferaLibre)
-    
     for (const esfera of this.esferasLibres) {
-     mat4.identity(this.modelEsferaLibre)
-     mat4.translate(this.modelEsferaLibre,   this.modelEsferaLibre, esfera.pos)
-     this.ff.setModelMatrix(this.modelEsferaLibre)
-     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesEsferaLibre, this.gl.UNSIGNED_SHORT, 0)
+      mat4.identity(this.modelEsferaLibre)
+      mat4.translate(this.modelEsferaLibre, this.modelEsferaLibre, esfera.pos)
+      mat4.rotateX(this.modelEsferaLibre, this.modelEsferaLibre, esfera.pos[2] * 2.0)
+      this.ff.setModelMatrix(this.modelEsferaLibre)
+      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesEsferaLibre, this.gl.UNSIGNED_SHORT, 0)
     }
+    this.sinTextura()
 
     this.actualizarMatricesTanque()
 
-    // ruedas
+    // ruedas y rayitas blancas
     this.sinTextura()
     this.ff.setColor(this.colorRueda)
     const ruedas: [number, number][] = [[-0.9, -0.7], [0.9, -0.7], [-0.9, 0.7], [0.9, 0.7]]
@@ -362,24 +552,46 @@ export class EscenaGrafica implements EscenaJuego {
       this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesRueda, this.gl.UNSIGNED_SHORT, 0)
     }
 
-    // caparazon con las dos caras activas para evitar transparencias
-    this.gl.disable(this.gl.CULL_FACE)
-    this.ff.setModelMatrix(this.modelCaparazon)
-    this.ff.setColor(this.colorCaparazon)
-    this.gl.bindVertexArray(this.vaoCaparazon)
-    this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCaparazon, this.gl.UNSIGNED_SHORT, 0)
-    this.gl.enable(this.gl.CULL_FACE)
+    this.ff.setColor([1, 1, 1])
+    this.gl.bindVertexArray(this.vaoRayitaRueda)
+    for (const [rx, rz] of ruedas) {
+      mat4.copy(this.modelRueda, this.modelCuerpo)
+      mat4.translate(this.modelRueda, this.modelRueda, [rx, 0, rz])
+      mat4.rotateX(this.modelRueda, this.modelRueda, this.rotacionRuedaRad)
+      mat4.translate(this.modelRueda, this.modelRueda, [0, 0.30, 0])
+      this.ff.setModelMatrix(this.modelRueda)
+      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesRayitaRueda, this.gl.UNSIGNED_SHORT, 0)
+    }
 
-    // caparazon borde y boca
-    this.sinTextura()
+    // caparazon con 3 modos intercambiables via tecla V
     this.ff.setModelMatrix(this.modelCaparazon)
-    this.ff.setColor(this.colorCaparazon)
+    if (this.modoAspectoCaparazon === 1 && this.texturas?.caparazonCamo) {
+      this.ff.enable('texture2D')
+      this.gl.activeTexture(this.gl.TEXTURE0)
+      this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas.caparazonCamo)
+      this.ff.setColor([1.0, 1.0, 1.0])
+    } else if (this.modoAspectoCaparazon === 2 && this.texturas?.piedra) {
+      this.ff.enable('texture2D')
+      this.gl.activeTexture(this.gl.TEXTURE0)
+      this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas.piedra)
+      this.ff.setColor([0.95, 0.35, 0.18])
+    } else {
+      this.sinTextura()
+      this.ff.setColor(this.colorCaparazon)
+    }
     this.gl.bindVertexArray(this.vaoCaparazon)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCaparazon, this.gl.UNSIGNED_SHORT, 0)
+    this.sinTextura()
+
     this.ff.setModelMatrix(this.modelBorde)
-    this.ff.setColor(this.colorBorde)
+    if (this.modoAspectoCaparazon === 2) {
+      this.ff.setColor([0.22, 0.18, 0.18])
+    } else {
+      this.ff.setColor(this.colorBorde)
+    }
     this.gl.bindVertexArray(this.vaoBorde)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesBorde, this.gl.UNSIGNED_SHORT, 0)
+
     this.ff.setModelMatrix(this.modelBoca)
     this.ff.setColor(this.colorBoca)
     this.gl.bindVertexArray(this.vaoBoca)
@@ -395,14 +607,12 @@ export class EscenaGrafica implements EscenaJuego {
     this.dibujarPua(80, 225, 0.8)
     this.dibujarPua(80, 315, 0.8)
 
-    // canon
     this.sinTextura()
     this.ff.setModelMatrix(this.modelElevacion)
     this.ff.setColor(this.colorCanon)
     this.gl.bindVertexArray(this.vaoCanon)
     this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCanon, this.gl.UNSIGNED_SHORT, 0)
 
-    // proyectil y trayectoria
     this.sinTextura()
     const modelProyectil = mat4.create()
     if (this.proyectilActivo) {
@@ -414,7 +624,7 @@ export class EscenaGrafica implements EscenaJuego {
       this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesProyectil, this.gl.UNSIGNED_SHORT, 0)
     } else {
       mat4.copy(modelProyectil, this.modelElevacion)
-      mat4.translate(modelProyectil, modelProyectil, [0, 0, -2.15])
+      mat4.translate(modelProyectil, modelProyectil, [0, 0, -2.25])
       this.ff.setModelMatrix(modelProyectil)
       this.ff.setColor([0.3, 0.7, 1.0])
       this.gl.bindVertexArray(this.vaoProyectil)
@@ -456,17 +666,81 @@ export class EscenaGrafica implements EscenaJuego {
       }
     }
 
-    // interfaz
+    // antorchas billboard
+    this.dibujarAntorchas(matrizVista)
+
     this.dibujarInterfaz2D()
+  }
+
+  // dibuja texto usando las cajas detectadas en BoldPixels-white.png
+  private dibujarTexto(
+    texto: string,
+    xInicio: number,
+    yInicio: number,
+    altoLetra: number = 34,
+    color: [number, number, number] = [1, 1, 1]
+  ): void {
+    if (!this.texturas?.fuente || !this.texturas?.glifosFuente || !this.vaoCaracter || !this.uvBufferCaracter) return
+
+    this.gl.enable(this.gl.BLEND)
+    this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA)
+    this.ff.enable('texture2D')
+    this.gl.activeTexture(this.gl.TEXTURE0)
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas.fuente)
+    this.ff.setColor(color)
+    this.gl.bindVertexArray(this.vaoCaracter)
+
+    let cursorX = xInicio
+    const espacio = altoLetra * 0.45
+    const tracking = altoLetra * 0.12
+
+    for (let i = 0; i < texto.length; i++) {
+      const ch = texto[i]
+      if (ch === ' ') {
+        cursorX += espacio
+        continue
+      }
+
+      const glifo = this.texturas.glifosFuente[ch]
+      if (!glifo) {
+        cursorX += espacio
+        continue
+      }
+
+      const anchoLetra = altoLetra * glifo.aspecto
+
+      const uvs = new Float32Array([
+        glifo.u0, glifo.vTop,   glifo.u1, glifo.vTop,   glifo.u1, glifo.vBot,
+        glifo.u0, glifo.vTop,   glifo.u1, glifo.vBot,   glifo.u0, glifo.vBot,
+      ])
+
+      this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.uvBufferCaracter)
+      this.gl.bufferSubData(this.gl.ARRAY_BUFFER, 0, uvs)
+
+      mat4.identity(this.modelUI)
+      mat4.translate(this.modelUI, this.modelUI, [cursorX + anchoLetra / 2, yInicio + altoLetra / 2, 0])
+      mat4.scale(this.modelUI, this.modelUI, [anchoLetra, altoLetra, 1])
+      this.ff.setModelMatrix(this.modelUI as Float32Array)
+      this.ff.drawElements(this.gl.TRIANGLES, 6, this.gl.UNSIGNED_SHORT, 0)
+
+      cursorX += anchoLetra + tracking
+    }
+
+    this.sinTextura()
+    this.gl.disable(this.gl.BLEND)
   }
 
   private dibujarInterfaz2D(): void {
     this.gl.disable(this.gl.DEPTH_TEST)
+    this.gl.disable(this.gl.CULL_FACE)
     this.sinTextura()
+    
     const matrizOrto = mat4.ortho(mat4.create(), 0, 1920, 1080, 0, -1, 1)
     const matrizIdentidad = mat4.create()
     this.ff.setProjectionMatrix(matrizOrto as Float32Array)
     this.ff.setViewMatrix(matrizIdentidad as Float32Array)
+    
+    // indicadores de fuerza arriba a la izquierda
     const tamano = 60
     const separacion = 10
     const margenIzquierdo = 40
@@ -483,6 +757,47 @@ export class EscenaGrafica implements EscenaJuego {
       this.gl.bindVertexArray(this.vaoCuadro)
       this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCuadro, this.gl.UNSIGNED_SHORT, 0)
     }
+
+    // mira/crosshair en el centro de la pantalla (solo en camara primera persona)
+    if (this.camaraActual === 'primera' && this.texturas?.mira) {
+      const tamanoMira = 45
+      this.gl.enable(this.gl.BLEND)
+      this.gl.blendFunc(this.gl.SRC_ALPHA, this.gl.ONE_MINUS_SRC_ALPHA)
+      this.ff.enable('texture2D')
+      this.gl.activeTexture(this.gl.TEXTURE0)
+      this.gl.bindTexture(this.gl.TEXTURE_2D, this.texturas.mira)
+      this.ff.setColor([1.0, 1.0, 1.0])
+
+      mat4.identity(this.modelUI)
+      mat4.translate(this.modelUI, this.modelUI, [1920 / 2, 1080 / 2, 0])
+      mat4.scale(this.modelUI, this.modelUI, [tamanoMira, tamanoMira, 1])
+      this.ff.setModelMatrix(this.modelUI as Float32Array)
+
+      this.gl.bindVertexArray(this.vaoCuadro)
+      this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesCuadro, this.gl.UNSIGNED_SHORT, 0)
+
+      this.sinTextura()
+      this.gl.disable(this.gl.BLEND)
+    }
+
+    // texto en pantalla usando el atlas BoldPixels-white.png (puntaje y camara actual)
+    const nombresCamara: Record<modoCamara, string> = {
+      tercera: 'TERCERA',
+      cenital: 'CENITAL',
+      primera: 'PRIMERA',
+      ui: 'UI'
+    }
+
+    const textoPuntaje = `PUNTAJE: ${this.puntajeActual}`
+    const textoCamara = `CAMARA: ${nombresCamara[this.camaraActual]}`
+
+    this.dibujarTexto(textoPuntaje, 43, 128, 34, [0.0, 0.0, 0.0])
+    this.dibujarTexto(textoPuntaje, 40, 125, 34, [1.0, 0.85, 0.2])
+
+    this.dibujarTexto(textoCamara, 43, 178, 30, [0.0, 0.0, 0.0])
+    this.dibujarTexto(textoCamara, 40, 175, 30, [1.0, 1.0, 1.0])
+    
+    this.gl.enable(this.gl.CULL_FACE)
     this.gl.enable(this.gl.DEPTH_TEST)
   }
 }

@@ -10,6 +10,8 @@ export interface EscenaJuego {
   obtenerPuntaCanon: () => PuntaCanon
   fijarTransformacionTanque: (x: number, z: number, y: number, rotacionCuerpo: number, rotacionTorreta: number, inclinacion: number) => void
   fijarIndicadorFuerza: (nivel: 1 | 2 | 3) => void
+  fijarDatosHUD: (puntaje: number, camara: modoCamara) => void
+  alternarAspectoCaparazon: () => void
   fijarTransformacionProyectil: (posicion: [number, number, number], activo: boolean) => void
   obtenerPosicionesObjetivos: () => { id: number, posicion: [number, number, number], radio: number }[]
   actualizarObjetivos: (objetivos: any[]) => void
@@ -77,6 +79,7 @@ export class OrquestadorJuego {
     this.escena.actualizarObjetivos(this.estado.objetivos)
     this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
     this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
+    this.escena.fijarDatosHUD(this.estado.puntaje, this.modoCamaraActual)
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
   }
   
@@ -96,6 +99,12 @@ export class OrquestadorJuego {
       else this.modoCamaraActual = 'tercera'
       this.entrada.cambioCamaraSolicitado = false
     }
+
+    // cambiar textura/color del caparazon con tecla v
+    if (this.entrada.cambioColorSolicitado) {
+      this.escena.alternarAspectoCaparazon()
+      this.entrada.cambioColorSolicitado = false
+    }
     
     if (this.entrada.reinicioSolicitado) { this.reiniciar(); this.entrada.reinicioSolicitado = false }
     if (this.entrada.disparoSolicitado) {
@@ -113,7 +122,6 @@ export class OrquestadorJuego {
       this.reiniciar()
     }
 
-
     const todosDestruidos = this.estado.objetivos.every((obj) => !obj.vivo)
     if (todosDestruidos && !this.reiniciandoPendiente) {
       this.reiniciandoPendiente = true
@@ -124,6 +132,7 @@ export class OrquestadorJuego {
     this.escena.actualizarObjetivos(this.estado.objetivos)
     this.escena.fijarTransformacionTanque(this.estado.desplazamientoX, this.estado.desplazamientoY, this.estado.desplazamientoZ, this.estado.rotacionCuerpo, this.estado.rotacionTorreta, this.estado.inclinacionCanon)
     this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
+    this.escena.fijarDatosHUD(this.estado.puntaje, this.modoCamaraActual)
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
     this.actualizarCamara()
     

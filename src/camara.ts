@@ -13,7 +13,8 @@ export function configurarCamara(
   relacionAspecto: number, 
   posTanque: [number, number, number] = [0, 0, 0],
   rotacionCuerpoRad: number = 0,
-  puntaCanon?: { posicion: [number, number, number], adelante: [number, number, number] }
+  puntaCanon?: { posicion: [number, number, number], adelante: [number, number, number] },
+  escalaTanque: number = 1.18
 ): MatricesCamara {
   
   let vista = mat4.create()
@@ -26,14 +27,15 @@ export function configurarCamara(
     proyeccion = mat4.ortho(mat4.create(), 0, ancho, alto, 0, -1, 1)
     vista = mat4.create() 
 
-  // primera persona tipo conductor
+  // primera persona tipo conductor (ajustada a la escala del tanque y libre de la pua superior)
   } else if (modo === 'primera') {
     proyeccion = mat4.perspective(mat4.create(), Math.PI / 4, relacionAspecto, 0.1, 200.0)
-    const alturaOjo = 2.15
+    const alturaOjo = posTanque[1] + 2.25 * escalaTanque
+    const retrocesoOjo = 0.2 * escalaTanque
     const ojo: [number, number, number] = [
-      posTanque[0] + Math.sin(rotacionCuerpoRad) * 0.2,
+      posTanque[0] + Math.sin(rotacionCuerpoRad) * retrocesoOjo,
       alturaOjo,
-      posTanque[2] + Math.cos(rotacionCuerpoRad) * 0.2
+      posTanque[2] + Math.cos(rotacionCuerpoRad) * retrocesoOjo
     ]
     const distanciaMira = 30
     const mira: [number, number, number] = [
