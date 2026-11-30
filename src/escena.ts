@@ -692,10 +692,10 @@ export class EscenaGrafica implements EscenaJuego {
       let vel: [number, number, number] = [punta.adelante[0] * velocidadMag, punta.adelante[1] * velocidadMag, punta.adelante[2] * velocidadMag]
       const dtSim = 0.05
       const GRAVEDAD = -9.81
-      let puntos = 0
+      //let puntos = 0
       this.ff.setColor([0.3, 0.7, 1.0])
       this.gl.bindVertexArray(this.vaoProyectil)
-      while (p[1] > 0 && puntos < 40) {
+      while (p[1] > 0) {
         p[0] += vel[0] * dtSim; p[1] += vel[1] * dtSim; p[2] += vel[2] * dtSim
         vel[1] += GRAVEDAD * dtSim
         mat4.identity(modelProyectil)
@@ -703,7 +703,7 @@ export class EscenaGrafica implements EscenaJuego {
         mat4.scale(modelProyectil, modelProyectil, [0.3, 0.3, 0.3])
         this.fijarModelo(modelProyectil)
         this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesProyectil, this.gl.UNSIGNED_SHORT, 0)
-        puntos++
+        //puntos++
       }
     }
 
