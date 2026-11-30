@@ -150,6 +150,37 @@ window.addEventListener('DOMContentLoaded', async () => {
   const gl = canvas.getContext('webgl2')
   if (!gl) { alert('tu navegador no soporta webgl2'); return }
   const ff = createFixedFunction(gl)
+
+  // configuracion inicial de iluminacion y material
+  ff.enable('lighting')
+  ff.enable('colorMaterial')
+  ff.setGlobalAmbient([0.32, 0.26, 0.24, 1.0])
+
+  // luz principal direccional desde arriba y al frente
+  ff.enableLight(0)
+  ff.setLight(0, {
+    position: [0.45, 0.85, 0.55, 0.0],
+    ambient: [0.25, 0.22, 0.22, 1.0],
+    diffuse: [1.0, 0.94, 0.88, 1.0],
+    specular: [0.9, 0.85, 0.8, 1.0]
+  })
+
+  // luz secundaria calida desde abajo simulando el resplandor de la lava
+  ff.enableLight(1)
+  ff.setLight(1, {
+    position: [0.0, -1.0, 0.0, 0.0],
+    ambient: [0.05, 0.01, 0.0, 1.0],
+    diffuse: [0.45, 0.16, 0.04, 1.0],
+    specular: [0.2, 0.08, 0.02, 1.0]
+  })
+
+  ff.setMaterial({
+    ambient: [0.25, 0.25, 0.25, 1.0],
+    diffuse: [0.85, 0.85, 0.85, 1.0],
+    specular: [0.35, 0.35, 0.35, 1.0],
+    shininess: 24
+  })
+
   const escena = new EscenaGrafica(gl, ff)
   await escena.cargarTexturas()
   const juego = new OrquestadorJuego(canvas, escena)

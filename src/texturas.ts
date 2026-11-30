@@ -5,7 +5,7 @@ export interface GlifoUV {
   vTop: number
   u1: number
   vBot: number
-  aspecto: number // ancho / alto real del caracter
+  aspecto: number // ancho entre alto real del caracter
 }
 
 export interface texturasJuego {
@@ -52,7 +52,7 @@ function cargarUnaTextura(gl: WebGL2RenderingContext, url: string, repetir: bool
   })
 }
 
-// detector automatico de cajas de glifos en BoldPixels-white.png
+// detector automatico de cajas de glifos en la imagen de la fuente
 function cargarAtlasFuenteDetectado(
   gl: WebGL2RenderingContext,
   url: string
@@ -86,7 +86,7 @@ function cargarAtlasFuenteDetectado(
         return false
       }
 
-      // Detectar bandas horizontales (filas de texto)
+      // detectar bandas horizontales de filas de texto
       const bandasY: [number, number][] = []
       let yInicio = -1
       for (let y = 0; y < H; y++) {
@@ -100,7 +100,7 @@ function cargarAtlasFuenteDetectado(
       }
       if (yInicio !== -1 && H - yInicio >= 4) bandasY.push([yInicio, H - 1])
 
-      // Detectar cada glifo dentro de cada banda Y (uniendo caracteres dobles como ")
+      // detectar cada glifo dentro de cada banda y unir caracteres dobles como comillas
       const cajas: { x0: number; y0: number; x1: number; y1: number }[] = []
       for (const [by0, by1] of bandasY) {
         const tienePixelEnCol = (x: number): boolean => {
@@ -164,7 +164,7 @@ function cargarAtlasFuenteDetectado(
   })
 }
 
-// antorcha completa estilo Minecraft (grid 8x16 pixel-art: llama + brasa + palo de madera)
+// antorcha completa estilo minecraft de llama brasa y palo de madera
 function crearTexturaAntorchaMinecraft(gl: WebGL2RenderingContext): WebGLTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 8
@@ -220,7 +220,7 @@ function crearTexturaAntorchaMinecraft(gl: WebGL2RenderingContext): WebGLTexture
   return tex
 }
 
-// textura pixel-art de llama (misma paleta exacta que las antorchas) para las bolas de fuego moviles
+// textura de llama con los mismos colores de la antorcha para las bolas de fuego moviles
 function crearTexturaLlamaMinecraft(gl: WebGL2RenderingContext): WebGLTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 8
@@ -263,7 +263,7 @@ function crearTexturaLlamaMinecraft(gl: WebGL2RenderingContext): WebGLTexture {
   return tex
 }
 
-// textura de cruceta (crosshair) 15x15 con borde negro y centro blanco
+// textura de cruceta de mira con borde negro y centro blanco
 function crearTexturaMira(gl: WebGL2RenderingContext): WebGLTexture {
   const size = 15
   const centro = 7
@@ -294,7 +294,7 @@ function crearTexturaMira(gl: WebGL2RenderingContext): WebGLTexture {
   return tex
 }
 
-// textura procedural de camuflaje / escamas de caparazon (tileable 16x16 pixel-art)
+// textura procedural de camuflaje y escamas para el caparazon
 function crearTexturaCaparazonCamo(gl: WebGL2RenderingContext): WebGLTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 16
