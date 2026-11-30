@@ -29,13 +29,13 @@ El proyecto implementa un **árbol de escena jerárquico** utilizando matrices d
 | Tecla | Acción |
 | :--- | :--- |
 | **`A` / `D`** | Ocasionan los giros del tanque en sentido horario o antihorario|
-| **`W` / `S`**  | Desplaza hacia adelante o hacia atras el tanque |
+| **`W` / `S`**  | Desplaza hacia adelante o hacia atrás el tanque |
 | **`Flecha Arriba` / `Flecha Abajo`** | Aumenta o disminuye el ángulo del cañón |
 | **`Espacio`** | Disparar el proyectil |
 | **`F`** | Cambiar el nivel de fuerza de 1 en 1 |
 | **`V`** | Cambiar el color del tanque |
+| **`C`** | Cambia el tipo de cámara: cenital, tercera persona y primera persona |
 | **`1`, `2`, `3`** | Seleccionar directamente el nivel de fuerza |
-| :--- | :--- |
 
 ## Arquitectura de esta fase
 El código está organizado dentro de la carpeta `src/`, separando claramente las responsabilidades para mantener la lógica del juego desacoplada de los gráficos:
@@ -52,6 +52,6 @@ El código está organizado dentro de la carpeta `src/`, separando claramente la
 - **`vendor/ff/`**: librería *FixedFunction* (proporcionada por el profe). 
 
 ## Recursos usados
-Usamos los recursos ofrecidos por https://itch.io/game-assets/free/tag-textures, especificamente:
+Usamos los recursos ofrecidos por https://itch.io/game-assets/free/tag-textures, específicamente:
 1. https://juliovii.itch.io/stylized-stone-wood
 
