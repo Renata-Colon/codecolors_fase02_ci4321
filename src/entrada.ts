@@ -9,6 +9,7 @@ export class ManejadorEntrada {
   public cambioCamaraSolicitado = false
   public cambioColorSolicitado = false
   private referenciaEstado!: EstadoJuego
+  public alternarTrayectoriaSolicitado = false
 
   constructor() {
     window.addEventListener('keydown', (e) => {
@@ -25,6 +26,7 @@ export class ManejadorEntrada {
         if (e.code === 'Digit1' || e.code === 'Numpad1') if (this.referenciaEstado) this.referenciaEstado.nivelFuerza = 1
         if (e.code === 'Digit2' || e.code === 'Numpad2') if (this.referenciaEstado) this.referenciaEstado.nivelFuerza = 2
         if (e.code === 'Digit3' || e.code === 'Numpad3') if (this.referenciaEstado) this.referenciaEstado.nivelFuerza = 3
+        if (e.code === 'KeyT') this.alternarTrayectoriaSolicitado = true
       }
       
       this.teclas[e.code] = true
@@ -53,7 +55,6 @@ export class ManejadorEntrada {
     const VELOCIDAD_GIRO_CUERPO = 90
 
     // base del vehiculo wasd traslacion en x y z
-    // a y d izquierda y derecha en el eje x
     if (this.teclas['KeyA']) {
       this.referenciaEstado.rotacionCuerpo += VELOCIDAD_GIRO_CUERPO * dt
     }

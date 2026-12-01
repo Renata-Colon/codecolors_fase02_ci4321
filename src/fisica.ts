@@ -1,7 +1,7 @@
 import { EstadoJuego } from './tipos';
 
 const LIMITE_SUELO = 15.0
-const FONDO_BORDE = -5 
+//const FONDO_BORDE = -5 
 const GRAVEDAD = -9.81;
 const MAGNITUDES_FUERZA: Record<1 | 2 | 3, number> = {
   1: 15.0,
@@ -83,7 +83,7 @@ export class MotorFisico {
       estado.desplazamientoY += estado.velocidadCaidaY * dt
     }
     // --- A. COLISIÓN DEL TANQUE CONTRA LAS 3 ESFERAS LIBRES ---
-    const radioTanque = 1.2;
+    const radioTanque = 1.25;
     const cajaTanque: CajaAABB = {
       min: [estado.desplazamientoX - radioTanque, 0, estado.desplazamientoZ - radioTanque],
       max: [estado.desplazamientoX + radioTanque, 1.5, estado.desplazamientoZ + radioTanque]

@@ -8,7 +8,7 @@ import { EscenaGrafica } from './escena'
 // contrato de la escena
 export interface EscenaJuego {
   obtenerPuntaCanon: () => PuntaCanon
-  fijarTransformacionTanque: (x: number, z: number, y: number, rotacionCuerpo: number, rotacionTorreta: number, inclinacion: number) => void
+  fijarTransformacionTanque: (x: number, y: number, z: number, rotacionCuerpo: number, rotacionTorreta: number, inclinacion: number) => void
   fijarIndicadorFuerza: (nivel: 1 | 2 | 3) => void
   fijarDatosHUD: (puntaje: number, camara: modoCamara) => void
   alternarAspectoCaparazon: () => void
@@ -19,6 +19,8 @@ export interface EscenaJuego {
   obtenerCajasEsferasLibres: () => CajaAABB[]
   renderizar: (matrizVista: Float32Array, matrizProyeccion: Float32Array) => void
   cargarTexturas: () => Promise<void>
+  alternarTrayectoria: () => void
+  fijarTrayectoria: (activa: boolean) => void
 }
 
 // orquestador principal del juego
@@ -48,6 +50,7 @@ export class OrquestadorJuego {
       objetivos: this.escena.obtenerPosicionesObjetivos().map((t) => ({ ...t, vivo: true })),
     }
     this.entrada.vincularEstado(this.estado)
+    
     this.actualizarCamara()
   }
 
@@ -81,6 +84,7 @@ export class OrquestadorJuego {
     this.escena.fijarIndicadorFuerza(this.estado.nivelFuerza)
     this.escena.fijarDatosHUD(this.estado.puntaje, this.modoCamaraActual)
     this.escena.fijarTransformacionProyectil(this.estado.proyectil.posicion, this.estado.proyectil.activo)
+    this.escena.fijarTrayectoria(true)
   }
   
   // bucle principal del juego
@@ -98,6 +102,11 @@ export class OrquestadorJuego {
       else if (this.modoCamaraActual === 'cenital') this.modoCamaraActual = 'primera'
       else this.modoCamaraActual = 'tercera'
       this.entrada.cambioCamaraSolicitado = false
+    }
+    
+    if (this.entrada.alternarTrayectoriaSolicitado) {
+      this.escena.alternarTrayectoria()
+      this.entrada.alternarTrayectoriaSolicitado = false
     }
 
     // cambiar textura/color del caparazon con tecla v

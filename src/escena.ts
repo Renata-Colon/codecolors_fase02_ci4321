@@ -1,5 +1,5 @@
 import { EscenaJuego } from './main'
-import { modoCamara } from './camara'
+import { configurarCamara, modoCamara } from './camara'
 import { PuntaCanon } from './tipos'
 import * as geo from './geometria'
 import { CajaAABB } from './fisica'
@@ -78,6 +78,7 @@ export class EscenaGrafica implements EscenaJuego {
 
   private posicionProyectil: [number, number, number] = [0, 0, 0]
   private proyectilActivo = false
+  private mostrarTrayectoria = true
   private objetivosVivos = [true, true, true]
   private esferasLibres: { pos: [number, number, number], dirZ: number }[] = [
     { pos: [-9, 0.5, -14.5], dirZ: 1 },
@@ -482,6 +483,14 @@ export class EscenaGrafica implements EscenaJuego {
   public alternarAspectoCaparazon(): void {
     this.modoAspectoCaparazon = ((this.modoAspectoCaparazon + 1) % 3) as 0 | 1 | 2
   }
+  
+  public fijarTrayectoria(activa: boolean): void {
+     this.mostrarTrayectoria = activa
+  }
+  
+  public alternarTrayectoria(): void {
+     this.mostrarTrayectoria = !this.mostrarTrayectoria
+  }
 
   public fijarTransformacionProyectil(posicion: [number, number, number], activo: boolean): void {
     this.posicionProyectil = posicion
@@ -685,25 +694,32 @@ export class EscenaGrafica implements EscenaJuego {
       this.ff.setColor([0.3, 0.7, 1.0])
       this.gl.bindVertexArray(this.vaoProyectil)
       this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesProyectil, this.gl.UNSIGNED_SHORT, 0)
-      const punta = this.obtenerPuntaCanon()
-      const magnitudesFuerza: Record<1 | 2 | 3, number> = { 1: 15.0, 2: 25.0, 3: 35.0 }
-      const velocidadMag = magnitudesFuerza[this.nivelFuerzaActual]
-      let p: [number, number, number] = [...punta.posicion]
-      let vel: [number, number, number] = [punta.adelante[0] * velocidadMag, punta.adelante[1] * velocidadMag, punta.adelante[2] * velocidadMag]
-      const dtSim = 0.05
-      const GRAVEDAD = -9.81
-      //let puntos = 0
-      this.ff.setColor([0.3, 0.7, 1.0])
-      this.gl.bindVertexArray(this.vaoProyectil)
-      while (p[1] > 0) {
-        p[0] += vel[0] * dtSim; p[1] += vel[1] * dtSim; p[2] += vel[2] * dtSim
-        vel[1] += GRAVEDAD * dtSim
-        mat4.identity(modelProyectil)
-        mat4.translate(modelProyectil, modelProyectil, p)
-        mat4.scale(modelProyectil, modelProyectil, [0.3, 0.3, 0.3])
-        this.fijarModelo(modelProyectil)
-        this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesProyectil, this.gl.UNSIGNED_SHORT, 0)
-        //puntos++
+      
+      if (this.mostrarTrayectoria) {
+        const punta = this.obtenerPuntaCanon()
+        const magnitudesFuerza: Record<1 | 2 | 3, number> = { 1: 15.0, 2: 25.0, 3: 35.0 }
+        const velocidadMag = magnitudesFuerza[this.nivelFuerzaActual]
+        let p: [number, number, number] = [...punta.posicion]
+        let vel: [number, number, number] = [
+          punta.adelante[0] * velocidadMag,
+          punta.adelante[1] * velocidadMag,
+          punta.adelante[2] * velocidadMag
+        ]
+        const dtSim = 0.05
+        const GRAVEDAD = -9.81
+        this.ff.setColor([0.3, 0.7, 1.0])
+        this.gl.bindVertexArray(this.vaoProyectil)
+        while (p[1] > 0) {
+          p[0] += vel[0] * dtSim
+          p[1] += vel[1] * dtSim
+          p[2] += vel[2] * dtSim
+          vel[1] += GRAVEDAD * dtSim
+          mat4.identity(modelProyectil)
+          mat4.translate(modelProyectil, modelProyectil, p)
+          mat4.scale(modelProyectil, modelProyectil, [0.3, 0.3, 0.3])
+          this.fijarModelo(modelProyectil)
+          this.ff.drawElements(this.gl.TRIANGLES, this.numIndicesProyectil, this.gl.UNSIGNED_SHORT, 0)
+        }
       }
     }
 
@@ -792,10 +808,9 @@ export class EscenaGrafica implements EscenaJuego {
     this.gl.disable(this.gl.CULL_FACE)
     this.sinTextura()
     
-    const matrizOrto = mat4.ortho(mat4.create(), 0, 1920, 1080, 0, -1, 1)
-    const matrizIdentidad = mat4.create()
-    this.ff.setProjectionMatrix(matrizOrto as Float32Array)
-    this.ff.setViewMatrix(matrizIdentidad as Float32Array)
+    const camaraUI = configurarCamara('ui', 1)
+    this.ff.setProjectionMatrix(camaraUI.proyeccion as Float32Array)
+    this.ff.setViewMatrix(camaraUI.vista as Float32Array)
     
     // indicadores de fuerza arriba a la izquierda
     const tamano = 60

@@ -35,6 +35,7 @@ El proyecto implementa un **árbol de escena jerárquico** utilizando matrices d
 | **`F`** | Cambiar el nivel de fuerza de 1 en 1 |
 | **`V`** | Cambiar el color del tanque |
 | **`C`** | Cambia el tipo de cámara: cenital, tercera persona y primera persona |
+| **`T`** | Desactiva la prediccion de la trayectoria |
 | **`1`, `2`, `3`** | Seleccionar directamente el nivel de fuerza |
 
 ## Arquitectura de esta fase
